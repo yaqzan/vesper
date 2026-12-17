@@ -28,7 +28,7 @@ WHISPER_COMPUTE_TYPE=int8_float32
 ```
 `float16` crashes the model load. See memory: [Vesper deployment host](../../../memory/vesper-deployment-host.md) (machine-level GPU facts).
 
-This rule is tied to the card, not to Vesper. If the GPU is replaced with anything Turing or newer (e.g. an RTX 3090 / 5060 Ti -- a swap was being weighed 2026-09-23), switch to `float16` and update this section and the CLAUDE.md invariant in the same edit.
+This rule is tied to the card, not to Vesper. If the GPU is replaced with anything Turing or newer (e.g. an RTX 3090 / 5060 Ti -- a swap was being weighed 2026-09-23), switch to `float16` and update this section and the AGENTS.md invariant in the same edit.
 
 Pascal is also losing software support. CUDA 13 dropped it, and PyTorch's cu128 wheels (2.8+) ship no sm_61 kernels. `faster-whisper` runs on CTranslate2, not PyTorch, so today's setup is unaffected. Any PyTorch-based model on this card needs the cu126 wheels or PyTorch <= 2.7.
 
