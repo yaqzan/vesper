@@ -1,6 +1,6 @@
 # Ops infrastructure
 
-**No console flashes.** The Waker/Watchdog/Backup tasks launch via `Trader\scripts\hidden_run.vbs` (`install-tasks.ps1` registers them that way; `powershell -WindowStyle Hidden` flashes a window every tick). Memoir drivers run under `pythonw`, so every `subprocess` call there (`claude -p`, `powershell`, `tasklist`) must pass `creationflags=subprocess.CREATE_NO_WINDOW`. Rules and diagnosis: `~/.claude/docs/no-console-flash.md`.
+**No console flashes.** The Waker/Watchdog tasks launch via `Trader\scripts\hidden_run.vbs` (`install-tasks.ps1` registers them that way; `powershell -WindowStyle Hidden` flashes a window every tick). Memoir drivers run under `pythonw`, so every `subprocess` call there (`claude -p`, `powershell`, `tasklist`) must pass `creationflags=subprocess.CREATE_NO_WINDOW`. Rules and diagnosis: `~/.claude/docs/no-console-flash.md`.
 
 **watchdog.ps1** -- runs every 5 min via Windows Scheduled Task. Ensures Docker Desktop is up and the vesper container is healthy. Also ensures the `cloudflared` service stays running (used by other apps on this host -- `api.bagholders.ai`, `fantasy-api.yaqzan.dev` -- not by Vesper). Logs to `ops/windows/logs/watchdog.log` (rotates at 512 KB).
 
@@ -12,6 +12,6 @@ The vault bind mount is **writable and required** -- where the data lives (see [
 
 ## Backups
 
-The vault is what to back up; Vesper holds nothing else. `backend/` now contains only code plus a disposable duration cache.
+The vault is what to back up; Vesper holds nothing else and runs no backup job of its own (its old one copied the retired database; removed 2026-12-22). Spore's nightly restic snapshot of the whole vault covers `Recordings`, audio included. `backend/` now contains only code plus a disposable duration cache.
 
 `backend/.env`, `backend/.duration-cache.json` and the retired SQLite backups (`backend/transcripts.db.bak-*`, kept from the 2026-08-22 migration) are git-ignored.

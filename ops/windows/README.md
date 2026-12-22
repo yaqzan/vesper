@@ -1,4 +1,4 @@
-# Vesper on Windows — keep-alive & backups
+# Vesper on Windows — keep-alive
 
 Three scheduled pieces keep Vesper running unattended on this PC:
 
@@ -7,7 +7,6 @@ Three scheduled pieces keep Vesper running unattended on this PC:
 | **Docker container** | The app itself. `restart: unless-stopped` + a `/health` healthcheck. | Restarts on crash automatically. |
 | **`cloudflared`** | The public HTTPS tunnel. | Installed as a **Windows service** (always on). |
 | **Watchdog** | Every 5 min: ensures Docker, the container (restarts if unhealthy), and the tunnel are all up. | **Scheduled Task**. |
-| **Backup** | Daily 03:30: snapshots `transcripts.db` → `backups\`, keeps 30. | **Scheduled Task**. |
 
 ## One-time setup
 
@@ -25,7 +24,7 @@ Get-Service cloudflared        # should say Running
 
 This survives reboots with no user session.
 
-### 3. Register the watchdog + backup tasks
+### 3. Register the watchdog + waker tasks
 In an **elevated** PowerShell (Run as Administrator):
 
 ```powershell
@@ -48,7 +47,6 @@ Run anything by hand safely:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File ops\windows\watchdog.ps1
-powershell -ExecutionPolicy Bypass -File ops\windows\backup.ps1
 ```
 
 > Note: the watchdog keys its restart decisions off Docker's own health status,

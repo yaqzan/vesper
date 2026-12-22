@@ -118,15 +118,14 @@ cd frontend && npm run build && cd .. && docker compose restart
 
 So Vesper stays up unattended, two pieces run on a schedule: the container
 (`restart: unless-stopped` + a `/health` healthcheck) and a **watchdog** that
-checks it every 5 minutes and restarts it if it's down. A daily job snapshots
-your transcript DB. Tailscale itself installs as an always-on Windows service
+checks it every 5 minutes and restarts it if it's down. Tailscale itself installs as an always-on Windows service
 by default, so it doesn't need a watchdog entry — `tailscale serve`'s config
 persists on its own across reboots.
 
 One-time, from an **elevated** PowerShell:
 
 ```powershell
-# Watchdog (every 5 min) + daily backup, as Scheduled Tasks
+# Watchdog (every 5 min) + transcriber waker, as Scheduled Tasks
 cd C:\Development\Vesper\ops\windows
 Set-ExecutionPolicy -Scope Process Bypass
 .\install-tasks.ps1

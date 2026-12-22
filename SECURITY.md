@@ -41,7 +41,7 @@ brute-force.
 | `no-new-privileges`, pids limit, mem limit | `docker-compose.yml` | Contains the container. |
 | Read-only frontend mount, log rotation | `docker-compose.yml` | Smaller blast radius; logs can't fill disk. |
 | `/health` (info-free) | `backend/main.py` | Liveness only; leaks nothing. |
-| `.env` / `transcripts.db` git-ignored | `.gitignore` | Secrets & journal never committed. |
+| `.env` git-ignored; journal lives outside the repo | `.gitignore` | Secrets & journal never committed. |
 
 Tune the limits in `backend/.env` (`RATE_LIMIT_*`, `MAX_UPLOAD_MB`). Set any
 limit to `0` to disable it. Restart after changes: `docker compose restart`.
@@ -55,11 +55,11 @@ limit to `0` to disable it. Restart after changes: `docker compose restart`.
 - **Updates**: keep **Windows Update**, **Docker Desktop**, and **Tailscale**
   current — this is the highest-value malware defense there is.
 - **Ransomware (optional)**: Defender → Ransomware protection → **Controlled
-  folder access**, then allow Docker. Protects `transcripts.db` and `backups\`.
+  folder access**, then allow Docker. Protects your recordings folder.
 - **Least privilege**: run Vesper from a standard (non-admin) account day to day;
   only the one-time `install-tasks.ps1` needs admin.
-- **Backups**: the daily job writes to `backups\`. Point a cloud-synced or
-  external folder at it occasionally — your journal is the irreplaceable part.
+- **Backups**: Vesper makes none. Back up the folder `VESPER_VAULT_DIR` points at
+  (your recordings and transcripts) to another disk or the cloud — your journal is the irreplaceable part.
 
 ## Removing a device's access
 
