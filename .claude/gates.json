@@ -1,0 +1,3 @@
+{
+  "backend": ["py", "-3.11", "-m", "pytest", "-q", "-p", "no:cacheprovider", "backend/tests"]
+}

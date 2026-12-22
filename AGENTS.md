@@ -27,6 +27,11 @@ docker compose logs -f vesper # Tail logs
 docker compose down           # Stop
 ```
 
+Tests (from the repo root; `run_gates` runs the same via `.claude/gates.json`). Not `unittest discover`: it finds 0 tests and says OK.
+```powershell
+py -3.11 -m pytest -q backend/tests
+```
+
 ### Windows management scripts
 ```powershell
 .\ops\windows\vesper.ps1 start|stop|restart|status|logs
