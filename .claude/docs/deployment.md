@@ -4,4 +4,4 @@
 
 Backend reinforces this with `Cache-Control: no-cache` on `/`, `/index.html`, `/sw.js`, `/manifest.json` and `immutable` on `/assets/*` (`static_cache_headers` in `backend/main.py`). `main.jsx` reloads once on `controllerchange` so a deploy lands on the first app launch after it's published.
 
-If the phone still shows an old build after a deploy, it's this layer, not the container. Bump `CACHE_VERSION` in `sw.js`, then fully close and reopen the PWA (backgrounding/foregrounding isn't enough -- iOS keeps the old service worker instance alive).
+If the phone still shows an old build after a deploy, it's this layer, not the container. Bump `CACHE_VERSION` in `sw.js`, then fully close and reopen the PWA (backgrounding/foregrounding isn't enough -- iOS keeps the old service worker instance alive). Don't bump it for an ordinary frontend deploy: the network-first document already picks up the new build, and every `sw.js` change costs one visible load-blank-load on the next open (the `controllerchange` reload).
