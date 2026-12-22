@@ -7,7 +7,7 @@ that chose them). This doc holds the shape and the reasons only.
 
 ## Pipeline (chosen 2026-10-11 after four judged pilot rounds)
 
-Three model passes per day, all through `claude -p` on the owner's subscription (no API key):
+Three model passes write the day and a fourth step checks it, all through `claude -p` on the owner's subscription (no API key):
 
 1. **Names pass (Haiku):** finds misheard names, places, products and slang against the roster,
    mishearings table and glossary. Code applies the fixes to the transcript; the model never
@@ -16,7 +16,20 @@ Three model passes per day, all through `claude -p` on the owner's subscription 
 3. **Check (Sonnet):** re-reads the draft against the transcripts and fixes wrong people, flipped
    meaning, added details, dropped hedges, sanitised wording and slang.
 
-Measured on 12 days, blind-judged against the raw transcripts: about 0.75 wrong facts a day, down from
+4. **Second hearing (Opus, 2026-12-22):** the first three passes can only be as right as the one
+   transcript they read. The audio is transcribed twice more on the GPU (a plain pass, and a pass on
+   ~24 s pieces, which fails differently), three readers compare the hearings with the draft (one plain, one
+   that must rule on a code-made list of every disagreement, one with all hearings), and a checker
+   tries to disprove their fixes. Code applies only fixes whose text matches the draft exactly once.
+   Any failure (no GPU, usage limit) installs the draft as it was. Doubts become low-severity questions.
+
+Measured for step 4: on 8 random recent days the entries held about 5.5 errors a day, 1 of them major,
+that no check against the single transcript could see. On 19 days with an answer key the recipe caught
+90-96% of major errors at about 0.3 wrong fixes a day; one Sonnet read of the single transcript caught
+40%. Don't swap the readers or checker for Sonnet or Haiku, or drop the piece-wise hearing, without
+rerunning that benchmark (`.horizon/memoir-relisten`).
+
+The writing passes, measured on 12 days, blind-judged against the raw transcripts: about 0.75 wrong facts a day, down from
 6.75 for the earlier single-pass entries.
 
 **Rules stay general; one-off fixes go in data.** A misheard name is a mishearings row, a person
