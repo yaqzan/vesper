@@ -24,6 +24,13 @@ is a roster line, a slang term is a glossary row. Never a name or a specific day
 The roster is regenerated from that data before every run (a row added to the TSV does nothing
 until then).
 
+**A point of reference beats a date.** A weekly routine, holiday, game or release the author
+places a moment against ("it resets tonight") outranks a spoken date, a misheard clock time and
+the day folder. A clock time that contradicts it is corrected; a whole recording that belongs to
+another day raises a blocking question. The parser never moves the recording. The checker must
+date the words *before* looking at the folder's date: the other order explained the clue away in
+testing (2026-12-22).
+
 ## One day = one note
 
 `Life Wiki/Memoirs/<YYYY-MM-DD> - <Title>.md`, built from every transcript in
