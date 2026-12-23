@@ -22,6 +22,9 @@ Three model passes write the day and a fourth step checks it, all through `claud
    that must rule on a code-made list of every disagreement, one with all hearings), and a checker
    tries to disprove their fixes. Code applies only fixes whose text matches the draft exactly once.
    Any failure (no GPU, usage limit) installs the draft as it was. Doubts become low-severity questions.
+   What the owner already typed about that day in the app (`questions.json`) goes to every reader as final:
+   without it, 4 fixes in the 2026-12 backlog undid an answer of his. An answer that says who or what something
+   *is* must also become a mishearings row or a People description, or the next day gets it wrong again.
 
 Measured for step 4: on 8 random recent days the entries held about 5.5 errors a day, 1 of them major,
 that no check against the single transcript could see. On 19 days with an answer key the recipe caught
