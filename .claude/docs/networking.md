@@ -22,4 +22,4 @@ tailscale status                    # confirm the `vesper` node shows up alongsi
 
 Any device that should reach Vesper (e.g. the iPhone) must be joined to the same tailnet with the Tailscale app connected -- no other way in. Never add a tunnel or public DNS route to it.
 
-**The app checks the `Host` header** (`TrustedHostMiddleware` in `backend/main.py`): `127.0.0.1`, `localhost` and `*.ts.net` only, 400 for the rest. Don't add a public name to that list. There is no login, so without this check a stray tunnel or proxy route would publish the whole journal. It can't stop Tailscale Funnel, which uses the `ts.net` name.
+**The app checks the `Host` header** (`TrustedHostMiddleware` in `backend/main.py`): `127.0.0.1`, `localhost` and `*.ts.net` only, 400 for the rest. Don't add a public name to that list. There is no login, so without this check any stray tunnel route would publish the whole journal. It can't stop a proxy that rewrites `Host` to `localhost`/`127.0.0.1`, or Tailscale Funnel, which uses the `ts.net` name.

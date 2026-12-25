@@ -464,8 +464,8 @@ def refresh_pending() -> int:
 app = FastAPI(title="Vesper")
 
 # There is no login: only this PC and its tailnet may reach the app. Anything that forwards
-# another name here (a tunnel, a reverse proxy) is refused, so a stray route can't publish
-# the journal.
+# another name here (a tunnel, a reverse proxy) is refused. A proxy that rewrites
+# Host to localhost still gets in, so this is a safety net, not a lock.
 app.add_middleware(TrustedHostMiddleware,
                    allowed_hosts=["127.0.0.1", "localhost", "*.ts.net"])
 
