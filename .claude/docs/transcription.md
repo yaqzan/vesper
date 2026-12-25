@@ -62,7 +62,7 @@ The 14 were repaired by splicing only the looped span from the re-run into the e
 
 A failed transcription leaves audio in the vault with **no `.txt` beside it** -- identical to a pending entry, so the next worker run picks it up (after the waker's 10 min back-off if it failed). Nothing to run by hand.
 
-To force a redo of an entry that *did* produce a transcript: delete its `.txt` from the vault day folder; the waker starts the worker, no restart needed. See [vault.md](vault.md).
+To force a redo of an entry that *did* produce a transcript: delete its `.txt` from the vault day folder, then `POST /api/reindex`; the waker starts the worker, no restart needed. See [vault.md](vault.md).
 
 The two entries stranded at `word_count: 0` by the ElevenLabs quota wall (Aug 17/18) were recovered this way on 2026-08-22 -- 1280 and 1051 words respectively.
 

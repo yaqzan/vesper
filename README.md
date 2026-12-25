@@ -1,239 +1,113 @@
 # Vesper
 
-> Your voice. Your words. Every day.
+Vesper is a voice journal that runs on your own computer. You tap one button on your phone and talk. The recording goes
+to your PC, your graphics card turns it into text, and both are kept as plain files in a folder you choose.
 
-A personal voice-journaling PWA with a home-hosted transcription backend.
-Record a voice memo on your phone (one thumb, eyes on the road), and Vesper
-uploads it to a GPU box at home that transcribes it with
-[`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) and keeps a daily
-diary of your spoken entries.
+- **Talk, then put the phone away.** The recording uploads in the background, and the text appears once it's written.
+- **Lose nothing to a bad signal.** A recording is saved on the phone first and uploaded again if it fails.
+- **Look back.** A calendar shows the days you recorded, and every entry can be read and corrected.
+- **Keep ordinary files.** Each day is a folder with a `.txt` and the audio for every entry. There is no database, and
+  an [Obsidian](https://obsidian.md) vault works well as the folder.
+- **Keep it private.** Nothing goes to a transcription service, and only devices on your Tailscale network can
+  reach the app.
 
-- **Frontend** — an installable iOS PWA (Add to Home Screen). Records audio,
-  tracks which days have entries, shows a calendar/timeline and your
-  transcripts. Works offline: failed uploads are queued and retried.
-- **Backend** — a FastAPI server that transcribes uploads on GPU, writes each
-  entry straight into an Obsidian vault folder, and serves the compiled
-  frontend as static files. There's no database: the vault files *are* the
-  data, and the server indexes them into memory at startup.
+It needs a Windows PC with an NVIDIA graphics card, Docker Desktop, and a free [Tailscale](https://tailscale.com)
+account to connect your phone to the PC. There is nothing to pay for. It transcribes English.
 
-Everything is one origin — `tailscale serve` proxies port `8000` to an HTTPS
-hostname on your private Tailscale network (tailnet), so there's no CORS, no
-second domain, and no public exposure at all. Only devices joined to the
-tailnet can reach it.
+## Install
 
----
+**Have an agent do it.** Give this to Claude Code, or any coding agent that can run commands on your PC:
 
-## Morning Checklist (what to do when you wake up)
-
-1. Open a terminal and `cd vesper`
-2. Confirm the server is running: `docker compose ps`
-3. If it isn't: `docker compose up -d`
-4. Make sure Tailscale is connected on your phone, then open
-   `https://your-device.your-tailnet.ts.net` in Safari
-5. First time only: **Share → Add to Home Screen**
-
-That's it. Tap the gold record button, talk, and your day is saved.
-
----
-
-## Initial Setup
-
-1. **Configure** — copy both example envs (no API key needed):
-
-   ```bash
-   cp .env.example .env                  # Tailscale auth key + your recordings folder
-   cp backend/.env.example backend/.env  # Whisper model, GPU type, timezone
-   ```
-
-   Set `WHISPER_COMPUTE_TYPE` for your GPU (the comments list which) and
-   `VAULT_TZ` to your timezone. Needs Docker with the NVIDIA runtime.
-
-2. **Build the frontend:**
-
-   ```bash
-   cd frontend && npm install && npm run build && cd ..
-   ```
-
-3. **Start the backend (GPU):**
-
-   ```bash
-   docker compose up -d
-   ```
-
-4. **Health check:**
-
-   ```bash
-   curl http://localhost:8000/health
-   ```
-
-   `{"status":"ok",...}` means it's healthy.
-
----
-
-## Tailscale Setup (one-time, manual)
-
-> Required for iOS microphone access — Safari blocks `getUserMedia` on any
-> non-HTTPS origin. `tailscale serve` gives you a real HTTPS hostname on your
-> private tailnet, reachable only by devices you've enrolled — no open ports,
-> no public DNS.
-
-1. Install Tailscale on this machine and sign in: https://tailscale.com/download
-2. **One-time per tailnet:** enable HTTPS certificates — Tailscale admin
-   console → **DNS** → toggle **"Enable HTTPS Certificates"**. Without this,
-   `tailscale serve` can't issue a cert.
-3. Point the tailnet hostname at the backend:
-
-   ```bash
-   tailscale serve --bg 8000
-   tailscale serve status   # confirm: https://<device>.<tailnet>.ts.net -> 127.0.0.1:8000
-   ```
-
-   This persists across reboots — you only need to run it once (or again after
-   `tailscale serve reset`).
-4. Install Tailscale on your phone too and sign in to the same tailnet.
-
----
-
-## iOS Installation
-
-1. Confirm Tailscale is connected on your phone.
-2. Open `https://<device>.<tailnet>.ts.net` in **Safari** (must be Safari).
-3. Tap **Share → Add to Home Screen → "Vesper" → Add**.
-
-No key or setup screen — being on the tailnet is what grants access.
-
----
-
-## Updating
-
-Rebuild the frontend and restart the container (the build output is mounted in):
-
-```bash
-cd frontend && npm run build && cd .. && docker compose restart
+```text
+Install Vesper from https://github.com/yaqzan/vesper on this computer. Clone it, then follow
+INSTALL.md from the top. Run the check at the end of each step, and stop to ask me where it says to.
 ```
 
----
-
-## Keeping it running (Windows)
-
-So Vesper stays up unattended, two pieces run on a schedule: the container
-(`restart: unless-stopped` + a `/health` healthcheck) and a **watchdog** that
-checks it every 5 minutes and restarts it if it's down. Tailscale itself installs as an always-on Windows service
-by default, so it doesn't need a watchdog entry — `tailscale serve`'s config
-persists on its own across reboots.
-
-One-time, from an **elevated** PowerShell:
+**Or do it yourself.** You can look at it first with only Python and Node, in PowerShell:
 
 ```powershell
-# Watchdog (every 5 min) + transcriber waker, as Scheduled Tasks
-cd C:\Development\Vesper\ops\windows
-Set-ExecutionPolicy -Scope Process Bypass
-.\install-tasks.ps1
+git clone https://github.com/yaqzan/vesper
+cd vesper
+npm --prefix frontend ci
+npm --prefix frontend run build
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install fastapi "uvicorn[standard]" python-multipart python-dotenv aiofiles tzdata
+mkdir ..\vesper-sample
+$env:VAULT_RECORDINGS_DIR = '..\vesper-sample'
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8001
 ```
 
-Also enable Docker Desktop's **"Start Docker Desktop when you sign in"** (it needs
-a logged-in session — auto-login is the usual setup for a home server).
+http://127.0.0.1:8001 is the app with an empty journal. Recordings made here are saved but stay untranscribed.
+[INSTALL.md](INSTALL.md) has the full setup, with transcription and your phone.
 
-Full details, day-to-day commands, and logs: [ops/windows/README.md](ops/windows/README.md).
+## Using it
 
----
+- **Record**: tap the button to start and again to stop. The bin beside it throws a recording away.
+- **Calendar** and **Entries**: read any day, or tap the pencil to correct the text or delete the entry. Deleting
+  removes the files, and there is no undo.
+- **Questions** and **Lists** stay empty. A separate program of mine that isn't in this repo fills them.
 
-## Security
+On the PC, the same app is at http://127.0.0.1:8000.
 
-Vesper is never exposed to the public internet at all — access is restricted
-at the network layer to devices joined to your Tailscale tailnet (WireGuard,
-per-device identity). On top of that it still has proportionate hardening:
-per-IP rate limiting (global + a stricter cap on transcription), an
-upload-size limit, and a contained container (`no-new-privileges`, resource
-limits, read-only frontend mount).
+The day starts at 7 in the morning, so a recording made at 1 am belongs to the day before.
 
-Read and follow [SECURITY.md](SECURITY.md) — especially **don't port-forward**
-and keep your tailnet's device list to ones you trust.
+If you change the files yourself, in Obsidian for example, Vesper shows the change after a restart, or after:
 
----
-
-## GPU Notes
-
-`large-v3-turbo` needs roughly **3 GB of VRAM**. A GTX 1080 Ti (11 GB) handles
-it comfortably. The first startup downloads the model weights (~800 MB) into the
-named Docker volume `whisper-cache`, so subsequent restarts are instant. The
-image bundles the CUDA 12 math libraries (`nvidia-cublas-cu12`,
-`nvidia-cudnn-cu12`) that ctranslate2 needs for GPU inference.
-
-### Compute type by GPU generation
-
-`WHISPER_COMPUTE_TYPE` must match what your GPU supports:
-
-| GPU generation | Compute capability | Recommended `WHISPER_COMPUTE_TYPE` |
-| --- | --- | --- |
-| Turing / Ampere / Ada (RTX 20xx+) | 7.0+ | `float16` (fastest) |
-| **Pascal (GTX 10xx, e.g. 1080 Ti)** | 6.1 | **`int8_float32`** (no efficient fp16) |
-| CPU only | — | `int8` |
-
-Pascal cards have no efficient float16, so `float16` fails with *"target device
-or backend do not support efficient float16 computation"* and falls back to CPU.
-This box is a **1080 Ti**, so `backend/.env` is set to `int8_float32`. To see
-exactly what your card supports:
-
-```bash
-docker exec vesper-vesper-1 python -c "import ctranslate2 as c; print(c.get_supported_compute_types('cuda'))"
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/reindex -Method Post
 ```
-
-**CPU fallback** — if you don't have an NVIDIA GPU (or for testing), set the
-following in `backend/.env` and restart:
-
-```
-WHISPER_DEVICE=cpu
-WHISPER_COMPUTE_TYPE=int8
-```
-
-```bash
-docker compose restart
-```
-
-> On CPU, transcription is much slower and you can drop `WHISPER_MODEL` to
-> something like `small` or `base` for usable latency.
-
----
 
 ## Your data
 
-Your journal never touches git:
-
-| file | what it is |
+| where | what's in it |
 |---|---|
-| the folder in `VESPER_VAULT_DIR` | every entry: `<date>/NN - H.MMpm.txt` plus its audio |
-| `.env` | Tailscale auth key and that folder's path |
-| `backend/.env` | model settings, plus the names Whisper should learn to spell |
+| the folder in `VESPER_VAULT_DIR` | your journal: `<date>/NN - H.MMpm.txt` and its audio |
+| `.env` | that folder's path and your Tailscale key |
+| `backend/.env` | transcription settings, and names it should learn to spell |
 
-## Project Layout
+Both `.env` files are gitignored, and the journal belongs outside this folder. **Vesper makes no backups.** Back up the
+journal folder yourself.
 
+## How it works
+
+```text
+phone  -->  tailscale container  -->  vesper container  -->  your journal folder  <--  transcriber container
+            (private HTTPS address)   (app and API)          (audio, then text)        (graphics card)
 ```
-vesper/
-├── frontend/        Vite + React + Mantine PWA  (build output → frontend/dist)
-├── backend/         FastAPI + faster-whisper (data lives in the Obsidian vault)
-├── scripts/         generate_icons.py (programmatic app icons)
-├── docker-compose.yml
-└── README.md
+
+- **tailscale** joins your private Tailscale network as a device of its own, called `vesper`. That gives the app an
+  HTTPS address, which Safari requires before it lets a page use the microphone.
+- **vesper** serves the app and saves recordings. It is always on and doesn't use the graphics card.
+- **transcriber** loads the speech model ([faster-whisper](https://github.com/SYSTRAN/faster-whisper)), writes the text
+  for everything that is waiting, and stops after a minute with nothing to do. `ops/windows/waker.ps1` starts it when
+  there is a recording to transcribe.
+
+The app has no login. Anyone on your Tailscale network can read and delete your journal, so read
+[SECURITY.md](SECURITY.md) before you share that network with anybody.
+
+## Settings
+
+Everything is in `.env` and `backend/.env`, with comments in the `.example` files.
+[docs/transcription.md](docs/transcription.md) covers models, graphics cards, and names it gets wrong. After a change:
+
+```powershell
+docker compose up -d
 ```
 
-## API (no app-level auth — access is restricted to the Tailscale tailnet)
+## Layout
 
-| Method   | Path                      | Purpose                                  |
-| -------- | ------------------------- | ---------------------------------------- |
-| `POST`   | `/api/transcribe`         | Upload audio (`audio`, optional `local_date`) → transcript |
-| `GET`    | `/api/transcripts`        | All transcripts, or `?date=YYYY-MM-DD`   |
-| `GET`    | `/api/calendar`           | `[{ date, count }]` for recorded days    |
-| `PATCH`  | `/api/transcripts/{id}`   | Edit a transcript (`{ transcript }`) — rewrites the vault file |
-| `DELETE` | `/api/transcripts/{id}`   | Delete one entry — **removes its vault files** |
-| `POST`   | `/api/reindex`            | Re-read the vault (picks up edits made in Obsidian) |
-| `GET`    | `/health`                 | Liveness probe (used by the healthcheck/watchdog) |
-
-Watch logs anytime with:
-
-```bash
-docker compose logs -f vesper
+```text
+frontend/             the phone app (React, Vite)
+backend/main.py       the app server and its API
+backend/worker.py     the transcriber
+docker-compose.yml    the three containers
+ops/tailscale/        the private HTTPS address
+ops/windows/          scripts that keep it running
+docs/                 the API, and transcription settings
 ```
+
+I build this with coding agents. [AGENTS.md](AGENTS.md) is where they start, and the docs in `.claude/` are the
+project's memory.
 
 ## License
 
