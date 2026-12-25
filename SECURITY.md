@@ -24,6 +24,9 @@ Vesper has no login. What protects your journal is that only devices on your own
 | the PC itself | `http://127.0.0.1:8000` | every program and user on that PC |
 | your home network, the internet | none | nothing listens there |
 
+Vesper refuses requests made to any other address. If a tunnel or proxy points a public name at it by mistake, visitors
+get an error instead of your journal. Tailscale Funnel uses the same `ts.net` address, so this doesn't stop Funnel.
+
 A device can also be another person's, if you shared the `vesper` machine with them in Tailscale.
 
 ## What is built in
@@ -31,6 +34,7 @@ A device can also be another person's, if you shared the `vesper` machine with t
 | measure | where |
 |---|---|
 | The port is published on `127.0.0.1` only | `docker-compose.yml` |
+| Only `127.0.0.1`, `localhost` and `*.ts.net` addresses are answered | `backend/main.py` |
 | Uploads stop at 50 MB (`MAX_UPLOAD_MB`) | `backend/main.py` |
 | 300 requests and 20 recordings a minute for each address (`RATE_LIMIT_*`) | `backend/main.py` |
 | The app and transcriber containers can't gain privileges, and have limits on memory and processes | `docker-compose.yml` |

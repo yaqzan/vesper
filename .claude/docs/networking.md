@@ -20,4 +20,6 @@ docker compose logs tailscale       # sidecar join / cert status
 tailscale status                    # confirm the `vesper` node shows up alongside other tailnet devices
 ```
 
-Any device that should reach Vesper (e.g. the iPhone) must be joined to the same tailnet with the Tailscale app connected -- no other way in. A Cloudflare Tunnel route existed briefly during migration, removed to keep this tailnet-only.
+Any device that should reach Vesper (e.g. the iPhone) must be joined to the same tailnet with the Tailscale app connected -- no other way in. Never add a tunnel or public DNS route to it.
+
+**The app checks the `Host` header** (`TrustedHostMiddleware` in `backend/main.py`): `127.0.0.1`, `localhost` and `*.ts.net` only, 400 for the rest. Don't add a public name to that list. There is no login, so without this check a stray tunnel or proxy route would publish the whole journal. It can't stop Tailscale Funnel, which uses the `ts.net` name.

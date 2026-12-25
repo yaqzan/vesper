@@ -47,6 +47,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -150,9 +151,6 @@ transcribe_limiter = RateLimiter(RATE_LIMIT_TRANSCRIBE_PER_MIN)
 
 
 def get_client_ip(request: Request) -> str:
-    cf = request.headers.get("cf-connecting-ip")
-    if cf:
-        return cf
     xff = request.headers.get("x-forwarded-for")
     if xff:
         return xff.split(",")[0].strip()
@@ -464,6 +462,12 @@ def refresh_pending() -> int:
 # --- App / lifecycle ---------------------------------------------------------
 
 app = FastAPI(title="Vesper")
+
+# There is no login: only this PC and its tailnet may reach the app. Anything that forwards
+# another name here (a tunnel, a reverse proxy) is refused, so a stray route can't publish
+# the journal.
+app.add_middleware(TrustedHostMiddleware,
+                   allowed_hosts=["127.0.0.1", "localhost", "*.ts.net"])
 
 
 @app.on_event("startup")

@@ -33,7 +33,7 @@ def vault(tmp_path, monkeypatch):
     (tmp_path / "2026-10-01").mkdir()
     (tmp_path / "2026-10-01" / "questions.json").write_text(
         json.dumps({"date": "2026-10-01", "status": "resolved", "questions": []}), encoding="utf-8")
-    return main, tmp_path, TestClient(main.app)
+    return main, tmp_path, TestClient(main.app, base_url="http://127.0.0.1:8000")
 
 
 def test_text_and_guess_answers_are_written_to_the_vault(vault):
@@ -55,3 +55,15 @@ def test_rejects_bad_ids_and_resolved_days(vault):
     assert client.post("/api/questions/not-a-date/q1/answer", json={"text": "x"}).status_code == 400
     assert client.post("/api/questions/2026-10-01/q1/answer", json={"text": "x"}).status_code == 409
     assert client.post("/api/questions/2026-10-09/q1/answer", json={"text": "  "}).status_code == 400
+
+
+def test_a_public_address_gets_nothing(vault):
+    """The app has no login, so only this PC and the tailnet may reach it: a stray tunnel or
+    proxy route must not publish the journal."""
+    _, _, client = vault
+    for host in ("vesper.example.com", "ts.net.example.com"):
+        for path in ("/api/transcripts", "/health", "/"):
+            assert client.get(path, headers={"Host": host}).status_code == 400, (host, path)
+        assert client.post("/api/reindex", headers={"Host": host}).status_code == 400
+    for host in ("127.0.0.1:8000", "localhost:8000", "vesper.tail0.ts.net"):
+        assert client.get("/api/transcripts", headers={"Host": host}).status_code == 200, host
