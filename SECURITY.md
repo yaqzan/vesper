@@ -46,7 +46,7 @@ A device can also be another person's, if you shared the `vesper` machine with t
 
 The limits are there to stop a runaway client from filling the disk or keeping the graphics card busy. They don't stop
 an attacker, because the address they count comes from a header that the client can set. To change them, edit
-`backend/.env` and run `docker compose up -d`. A limit of `0` on requests or recordings turns that one off.
+`backend/.env` and run `docker compose up -d`. A limit of `0` turns that one off.
 
 ## Optional: drop container capabilities
 

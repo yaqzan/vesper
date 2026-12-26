@@ -59,7 +59,7 @@ load_dotenv()
 MAX_UPLOAD_MB = float(os.getenv("MAX_UPLOAD_MB", "50"))
 RATE_LIMIT_API_PER_MIN = int(os.getenv("RATE_LIMIT_API_PER_MIN", "300"))
 RATE_LIMIT_TRANSCRIBE_PER_MIN = int(os.getenv("RATE_LIMIT_TRANSCRIBE_PER_MIN", "20"))
-MAX_UPLOAD_BYTES = int(MAX_UPLOAD_MB * 1024 * 1024)
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024 if MAX_UPLOAD_MB > 0 else float("inf")  # 0 = no limit
 
 BACKEND_DIR = Path(__file__).resolve().parent
 FRONTEND_DIST = (BACKEND_DIR.parent / "frontend" / "dist").resolve()
@@ -224,6 +224,15 @@ def parse_created_at(date: str, stem: str) -> str:
     return day.replace(hour=hour, minute=minute, tzinfo=VAULT_TZ).astimezone(
         timezone.utc
     ).isoformat()
+
+
+def is_real_date(text: str) -> bool:
+    """A real YYYY-MM-DD day. It becomes a folder name, so `../x` must not pass, nor
+    2026-02-30: parse_created_at can't read that back and the next start would fail."""
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").date().isoformat() == text
+    except ValueError:
+        return False
 
 
 # --- Duration cache ----------------------------------------------------------
@@ -537,6 +546,9 @@ async def transcribe(
             status_code=503,
             detail="Vault unavailable — recordings have nowhere to go.",
         )
+
+    if local_date and not is_real_date(local_date):
+        raise HTTPException(status_code=400, detail="local_date must be YYYY-MM-DD")
 
     suffix = Path(audio.filename or "audio").suffix or ".bin"
     now = datetime.now(timezone.utc)

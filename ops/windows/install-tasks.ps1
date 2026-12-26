@@ -1,9 +1,9 @@
 # Registers two Scheduled Tasks (run as Administrator):
 #   * "Vesper Waker"    -- at logon, long-running; starts the GPU transcriber on demand.
-#   * "Vesper Watchdog" — at logon, then every 5 minutes, keeps the stack alive.
+#   * "Vesper Watchdog" -- at logon, then every 5 minutes, keeps the stack alive.
 #
 # The watchdog runs as the current (interactive) user because Docker Desktop
-# needs a user session — so keep this account logged in (auto-login is fine for a
+# needs a user session -- so keep this account logged in (auto-login is fine for a
 # home server). Re-run any time; it overwrites the existing tasks.
 #
 # Usage (in an elevated PowerShell):
@@ -32,10 +32,9 @@ function Register-VesperTask {
         [switch]$Forever
     )
     # hidden_run.vbs, not "powershell -WindowStyle Hidden": that still flashes a console
-    # window on every tick (the watchdog/waker fire every 5 min). Same launcher as every
-    # other project's tasks.
+    # window on every tick (the watchdog/waker fire every 5 min).
     $action = New-ScheduledTaskAction -Execute 'wscript.exe' `
-        -Argument ("//B //Nologo `"C:\Development\Trader\scripts\hidden_run.vbs`" `"powershell.exe`" " +
+        -Argument ("//B //Nologo `"$PSScriptRoot\hidden_run.vbs`" `"powershell.exe`" " +
                    "`"-NoProfile`" `"-ExecutionPolicy`" `"Bypass`" `"-File`" `"$ScriptPath`"")
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries `

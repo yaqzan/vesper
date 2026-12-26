@@ -14,15 +14,10 @@ somebody is signed in to Windows, so turn on "Start Docker Desktop when you sign
 `install-tasks.ps1` registers two tasks, `Vesper Watchdog` and `Vesper Waker`. The second does the same job as the
 Startup shortcut from INSTALL.md, so delete the shortcut if you use the tasks.
 
-**Before you run it, change one path.** The tasks start through a small script that keeps console windows from flashing
-up, and `install-tasks.ps1` names a copy that isn't in this repo. Without this step the tasks register and then do
-nothing.
+The tasks start through `hidden_run.vbs`, which keeps console windows from flashing up. If you move the repo folder, run
+`install-tasks.ps1` again.
 
-1. Save [`hidden_run.vbs`](https://github.com/yaqzan/spice/blob/main/ops/windows/hidden_run.vbs) in this folder.
-2. In `install-tasks.ps1`, find the line with `hidden_run.vbs` and replace the folder in front of it with
-   `$PSScriptRoot`.
-
-Then, in PowerShell opened as administrator, from the repo folder:
+In PowerShell opened as administrator, from the repo folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File ops\windows\install-tasks.ps1

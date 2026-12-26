@@ -57,6 +57,19 @@ def test_rejects_bad_ids_and_resolved_days(vault):
     assert client.post("/api/questions/2026-10-09/q1/answer", json={"text": "  "}).status_code == 400
 
 
+def test_an_upload_cannot_leave_the_journal(vault):
+    """`local_date` becomes a folder name: `../escape` made a folder outside the journal, and an
+    impossible day would stop the next start. Neither may write anything."""
+    _, root, client = vault
+    before = sorted(root.parent.rglob("*"))
+    for bad in ("../escape", "..", "2026-10-09/../../escape", "2026-02-30", "2026-1-5", "20261009"):
+        r = client.post("/api/transcribe", data={"local_date": bad}, files={"audio": ("a.webm", b"x")})
+        assert r.status_code == 400, bad
+    assert sorted(root.parent.rglob("*")) == before
+    r = client.post("/api/transcribe", data={"local_date": "2026-10-09"}, files={"audio": ("a.webm", b"x")})
+    assert r.status_code == 200 and len(list((root / "2026-10-09").glob("*.webm"))) == 1
+
+
 def test_a_public_address_gets_nothing(vault):
     """The app has no login, so only this PC and the tailnet may reach it: a stray tunnel or
     proxy route must not publish the journal."""

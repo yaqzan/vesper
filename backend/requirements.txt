@@ -4,6 +4,8 @@ faster-whisper
 python-multipart
 python-dotenv
 aiofiles
+# Windows has no time zone list of its own, and VAULT_TZ needs one.
+tzdata
 # CUDA 12 runtime libs for GPU inference — ctranslate2 needs cuBLAS + cuDNN at
 # run time and they aren't in the slim base image. Harmless on CPU (just larger);
 # delete these two lines for a lean CPU-only build.
