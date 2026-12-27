@@ -80,3 +80,21 @@ def test_a_public_address_gets_nothing(vault):
         assert client.post("/api/reindex", headers={"Host": host}).status_code == 400
     for host in ("127.0.0.1:8000", "localhost:8000", "vesper.tail0.ts.net"):
         assert client.get("/api/transcripts", headers={"Host": host}).status_code == 200, host
+
+
+def test_another_website_cannot_change_the_journal(vault):
+    """Security, 2026-12-27: any page open on this PC or a tailnet device could post a recording."""
+    _, root, client = vault
+
+    def upload(origin, host="vesper.tail0.ts.net"):
+        headers = {"Host": host, **({"Origin": origin} if origin else {})}
+        return client.post("/api/transcribe", files={"audio": ("a.webm", b"x", "audio/webm")},
+                           headers=headers).status_code
+
+    for origin in ("https://evil.example", "null", "https://evil.tail1.ts.net", "http://localhost:3000"):
+        assert upload(origin) == 403, origin
+    assert not list(root.rglob("*.webm"))
+    for origin, host in ((None, "127.0.0.1:8000"), ("http://127.0.0.1:8000", "127.0.0.1:8000"),
+                         ("http://localhost:8000", "localhost:8000"),
+                         ("https://vesper.tail0.ts.net", "vesper.tail0.ts.net")):
+        assert upload(origin, host) == 200, origin

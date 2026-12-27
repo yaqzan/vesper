@@ -10,7 +10,8 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: 'http://localhost:8000',
-        changeOrigin: true,
+        // Off, so Host and Origin match: the backend refuses a change whose two differ.
+        changeOrigin: false,
       },
     },
   },

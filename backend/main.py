@@ -497,6 +497,22 @@ async def global_api_rate_limit(request: Request, call_next):
     return await call_next(request)
 
 
+# The Host check says which address a request was sent to, not which website sent it. Browsers
+# name that site in `Origin` on every write and a page can't alter it; scripts send none.
+# Comparing with Host is safe only because Host is limited to our own names above.
+@app.middleware("http")
+async def refuse_other_websites(request: Request, call_next):
+    origin = request.headers.get("origin")
+    host = request.headers.get("host")
+    if (request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None
+            and origin not in (f"http://{host}", f"https://{host}")):
+        return JSONResponse(
+            {"detail": "Refused: this change came from a page on another website."},
+            status_code=403,
+        )
+    return await call_next(request)
+
+
 def transcribe_rate_limit(request: Request) -> None:
     if not transcribe_limiter.allow(get_client_ip(request)):
         raise HTTPException(
