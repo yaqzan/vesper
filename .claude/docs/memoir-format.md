@@ -20,7 +20,8 @@ Three model passes write the day and a fourth step checks it, all through `claud
    transcript they read. The audio is transcribed twice more on the GPU (a plain pass, and a pass on
    ~24 s pieces, which fails differently), three readers compare the hearings with the draft (one plain, one
    that must rule on a code-made list of every disagreement, one with all hearings), and a checker
-   tries to disprove their fixes. Code applies only fixes whose text matches the draft exactly once.
+   tries to disprove their fixes. Code applies only fixes whose text matches the draft exactly once. A fix may
+   delete a line it settles, but never only delete.
    Any failure (no GPU, usage limit) installs the draft as it was. Doubts become low-severity questions.
    What the owner already typed about that day in the app (`questions.json`) goes to every reader as final:
    without it, 4 fixes in the 2026-12 backlog undid an answer of his. An answer that says who or what something
