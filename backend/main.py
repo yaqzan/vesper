@@ -60,6 +60,9 @@ MAX_UPLOAD_MB = float(os.getenv("MAX_UPLOAD_MB", "50"))
 RATE_LIMIT_API_PER_MIN = int(os.getenv("RATE_LIMIT_API_PER_MIN", "300"))
 RATE_LIMIT_TRANSCRIBE_PER_MIN = int(os.getenv("RATE_LIMIT_TRANSCRIBE_PER_MIN", "20"))
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024 if MAX_UPLOAD_MB > 0 else float("inf")  # 0 = no limit
+# A webm header alone is ~500 bytes and the shortest real recording is ~14 KB, so
+# nothing under this holds speech. Refusing it makes the phone keep its copy.
+MIN_UPLOAD_BYTES = 1024
 
 BACKEND_DIR = Path(__file__).resolve().parent
 FRONTEND_DIST = (BACKEND_DIR.parent / "frontend" / "dist").resolve()
@@ -73,6 +76,8 @@ VAULT_TZ = ZoneInfo(os.getenv("VAULT_TZ", "America/Toronto"))
 # Purely derived: audio durations are expensive to probe and never change for a
 # given file, so they're memoised across restarts. Safe to delete at any time.
 DURATION_CACHE_PATH = BACKEND_DIR / ".duration-cache.json"
+# Written by the worker: recordings it couldn't read as audio (see worker.py).
+FAILURES_PATH = BACKEND_DIR / ".transcribe-failures.json"
 
 AUDIO_SUFFIXES = {".m4a", ".webm", ".mp3", ".wav", ".mp4", ".ogg"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -162,7 +167,8 @@ def get_client_ip(request: Request) -> str:
 @dataclass
 class Entry:
     """One vault recording, as the API sees it. `transcript is None` means the
-    audio is there but the .txt isn't yet — i.e. still transcribing."""
+    audio is there but the .txt isn't yet — i.e. still transcribing, or given up
+    on if `failed`."""
 
     id: str
     date: str
@@ -172,6 +178,7 @@ class Entry:
     word_count: int | None = None
     duration_seconds: float | None = None
     audio_name: str | None = None
+    failed: bool = False
 
     def public(self) -> dict:
         return {
@@ -181,6 +188,7 @@ class Entry:
             "transcript": self.transcript,
             "word_count": self.word_count,
             "duration_seconds": self.duration_seconds,
+            "failed": self.failed and self.transcript is None,
         }
 
 
@@ -430,23 +438,46 @@ def next_stem(day_dir: Path, when: datetime) -> str:
     return f"{highest + 1:02d} - {clock}"
 
 
+def load_failures() -> dict:
+    try:
+        return json.loads(FAILURES_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def gave_up_on(failures: dict, audio: Path) -> bool:
+    """Has the worker stopped trying this file? A replaced file (other size or
+    mtime) starts afresh. Same rule as `matching_failure` in worker.py."""
+    record = failures.get(audio.relative_to(VAULT_RECORDINGS_DIR).as_posix())
+    if not record or not record["gave_up"]:
+        return False
+    try:
+        stat = audio.stat()
+    except OSError:
+        return False
+    return record["size"] == stat.st_size and record["mtime"] == stat.st_mtime
+
+
 def refresh_pending() -> int:
     """Pick up transcripts the worker has written since the index last looked.
 
     The worker is another process, so the index can't learn of its writes
     directly; instead each still-pending entry is checked against the vault
-    (one stat each, and only pending ones). Returns how many are still waiting.
+    (one stat each, and only pending ones). Returns how many are still waiting,
+    not counting recordings the worker has given up on.
     """
     with index.lock:
         waiting = [e for e in index.entries.values()
                    if e.audio_name and e.transcript is None]
     still = 0
     finished = False
+    failures = load_failures() if waiting else {}
     for entry in waiting:
         day_dir = VAULT_RECORDINGS_DIR / entry.date
         txt = day_dir / f"{entry.stem}.txt"
         if not txt.is_file():
-            still += 1
+            entry.failed = gave_up_on(failures, day_dir / entry.audio_name)
+            still += not entry.failed
             continue
         try:
             text = txt.read_text(encoding="utf-8", errors="replace").strip()
@@ -521,6 +552,11 @@ def transcribe_rate_limit(request: Request) -> None:
         )
 
 
+def refuse_if_empty(size: int) -> None:
+    if size < MIN_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="The recording is empty: no audio in it.")
+
+
 # --- Endpoints ---------------------------------------------------------------
 
 @app.get("/health")
@@ -586,6 +622,7 @@ async def transcribe(
                         detail=f"Recording exceeds the {MAX_UPLOAD_MB:g} MB limit.",
                     )
                 await out.write(chunk)
+        refuse_if_empty(total)
 
         day_dir = VAULT_RECORDINGS_DIR / date
         with _slot_lock:
@@ -739,6 +776,7 @@ def _voice_text(day_dir: Path, answer: dict) -> str | None:
 
 def _public_day(date: str, data: dict) -> dict:
     day_dir = VAULT_RECORDINGS_DIR / date
+    failures = load_failures()
     out = []
     for q in data.get("questions", []):
         answer = q.get("answer")
@@ -747,8 +785,11 @@ def _public_day(date: str, data: dict) -> dict:
             text = answer.get("text")
             if answer.get("via") == "voice" and not text:
                 text = _voice_text(day_dir, answer)
+            waiting = answer.get("via") == "voice" and text is None
+            failed = bool(waiting and answer.get("audio")
+                          and gave_up_on(failures, day_dir / answer["audio"]))
             shown = {"via": answer.get("via"), "text": text,
-                     "pending": answer.get("via") == "voice" and text is None}
+                     "pending": waiting and not failed, "failed": failed}
         out.append({
             "id": q.get("id"), "topic": q.get("topic"), "quote": q.get("quote"),
             "question": q.get("question"), "guess": q.get("guess"),
@@ -759,10 +800,12 @@ def _public_day(date: str, data: dict) -> dict:
 
 
 def pending_voice_answers() -> int:
-    """Spoken answers with no transcript yet (wakes the worker via /api/queue)."""
+    """Spoken answers with no transcript yet (wakes the worker via /api/queue),
+    leaving out the ones the worker has given up on."""
     if not VAULT_RECORDINGS_DIR.is_dir():
         return 0
     count = 0
+    failures = load_failures()
     for folder in VAULT_RECORDINGS_DIR.glob(f"*/{ANSWERS_DIR}"):
         try:
             names = {p.name for p in folder.iterdir()}
@@ -771,7 +814,7 @@ def pending_voice_answers() -> int:
         for name in names:
             stem, dot, ext = name.rpartition(".")
             if dot and f".{ext.lower()}" in AUDIO_SUFFIXES and f"{stem}.txt" not in names:
-                count += 1
+                count += not gave_up_on(failures, folder / name)
     return count
 
 
@@ -948,6 +991,7 @@ async def answer_by_voice(date: str, qid: str, audio: UploadFile):
                 if total > MAX_UPLOAD_BYTES:
                     raise HTTPException(status_code=413, detail="Answer too long")
                 await out.write(chunk)
+        refuse_if_empty(total)
         answers.mkdir(parents=True, exist_ok=True)
         # A re-recorded answer replaces the old audio and its transcript.
         for old in answers.glob(f"{qid}.*"):

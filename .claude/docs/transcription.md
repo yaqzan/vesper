@@ -11,7 +11,9 @@ Local `faster-whisper` on the GTX 1080 Ti, run by `backend/worker.py` in its own
 - Spoken answers to memoir questions (`<date>/answers/*.webm`) are pending too and get the same treatment; `/api/queue` counts them ([questions.md](questions.md)).
 - Worker skips files whose mtime is < 10s old (an upload is copied into the vault in place; a half-written file is visible) and writes `.txt` via tmp + rename.
 - API picks results up in `refresh_pending()` (stat per pending entry only), called by `/api/transcripts` and `/api/queue`. Durations come from `probe_duration` there, not from Whisper.
-- **Failure back-off:** a recording that fails leaves audio with no `.txt` and the worker exits 3; the waker then won't restart it for 10 min. Without that, one corrupt file would wake the GPU every few seconds. Such a file stays pending (and wakes the GPU every 10 min) until you delete it or fix it.
+- **Failure back-off:** a recording that fails leaves audio with no `.txt` and the worker exits 3; the waker then won't restart it for 10 min. Without that, one corrupt file would wake the GPU every few seconds.
+- **Broken files are given up on after 3 tries.** When the audio can't be decoded (or holds no samples) the worker counts it in `backend/.transcribe-failures.json` (gitignored, keyed by vault path, void if the file's size or mtime changes). At 3 the API drops it from `/api/queue` and returns `failed: true`, and the app says "Couldn't transcribe". The audio is never deleted. To have it tried again, delete the json. Decoding runs before the model loads, so a broken file alone never loads the GPU.
+- **Only the file's own fault counts.** A model that won't load, a GPU error mid-transcription or an unreadable vault stays pending and is retried every 10 min without limit: counting those would give up on good recordings during a GPU outage.
 - Cost: each burst pays container start + model load (~15-30s). The PWA already shows "Transcribing..." for `transcript: null`.
 - Install/refresh the task: elevated `ops\windows\install-tasks.ps1`.
 
@@ -60,7 +62,7 @@ The 14 were repaired by splicing only the looped span from the re-run into the e
 
 ## Re-transcribing a failed entry
 
-A failed transcription leaves audio in the vault with **no `.txt` beside it** -- identical to a pending entry, so the next worker run picks it up (after the waker's 10 min back-off if it failed). Nothing to run by hand.
+A failed transcription leaves audio in the vault with **no `.txt` beside it** -- identical to a pending entry, so the next worker run picks it up (after the waker's 10 min back-off if it failed). Nothing to run by hand, unless it was given up on as broken (above).
 
 To force a redo of an entry that *did* produce a transcript: delete its `.txt` from the vault day folder, then `POST /api/reindex`; the waker starts the worker, no restart needed. See [vault.md](vault.md).
 

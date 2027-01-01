@@ -192,7 +192,7 @@ export default function App() {
     (n, d) => n + d.items.filter((i) => !i.decision && !i.applied).length, 0)
 
   const openQuestions = questionDays.reduce(
-    (n, d) => n + d.questions.filter((q) => !q.answer).length, 0)
+    (n, d) => n + d.questions.filter((q) => !q.answer || q.answer.failed).length, 0)
 
   // Restart uploads a closed app left unfinished. Once per launch, after both
   // the server and the local DB are confirmed.
@@ -218,7 +218,7 @@ export default function App() {
 
   // Poll every 3 s while any transcript is awaiting transcription.
   useEffect(() => {
-    const hasPending = transcripts.some((t) => t.transcript === null)
+    const hasPending = transcripts.some((t) => t.transcript === null && !t.failed)
     if (!hasPending) return
     const id = setInterval(refreshData, 3000)
     return () => clearInterval(id)

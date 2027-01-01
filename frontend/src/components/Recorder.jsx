@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 
-import { createRecorder } from '../lib/recorder.js'
+import { createRecorder, isEmptyRecording, isMostlyMissing } from '../lib/recorder.js'
 import {
   formatTimer,
   journalToday,
@@ -114,7 +114,11 @@ export default function Recorder({
     const pending = onDay
       .filter((t) => t.transcript === null)
       .reverse() // oldest first, like the lines of a page
-      .map((t) => ({ id: t.id, label: 'Transcribing…' }))
+      .map((t) => ({
+        id: t.id,
+        failed: t.failed,
+        label: t.failed ? 'Couldn’t transcribe' : 'Transcribing…',
+      }))
     const local = (jobs || [])
       .filter((j) => j.localDate === selectedDate)
       .filter(
@@ -314,12 +318,25 @@ export default function Recorder({
       )
       recorderRef.current = null
       setMeter(null) // the recorder closed it on stop
+      if (isEmptyRecording(blob)) {
+        setErrorText('Nothing was recorded')
+        setStatus('error')
+        scheduleReset(6000)
+        return
+      }
       onRecordingDone?.({
         blob,
         mimeType,
         localDate: recordDateRef.current,
         durationSeconds,
       })
+      // Still uploaded: whatever was captured is worth keeping.
+      if (isMostlyMissing(blob, durationSeconds)) {
+        setErrorText('Only partly recorded')
+        setStatus('error')
+        scheduleReset(6000)
+        return
+      }
       setStatus('saved')
       scheduleReset(2200)
     },
@@ -477,7 +494,7 @@ export default function Recorder({
                   )}
                   {selectedInfo.ghosts.map((g) => (
                     <span key={g.id} className={styles.ghost}>
-                      <span className={styles.ghostDot} />
+                      {!g.failed && <span className={styles.ghostDot} />}
                       {g.label}
                     </span>
                   ))}

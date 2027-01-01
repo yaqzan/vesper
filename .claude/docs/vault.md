@@ -26,7 +26,7 @@ A full vault read is ~1.4s through the Windows bind mount and grows with the cor
 
 - The index is **pure cache** -- holds nothing the files don't.
 - **Identity is the file's path**: `sha1("<date>/<stem>")[:16]`. Deterministic, so ids survive a rebuild with nothing to persist.
-- **`transcript is None` means "still transcribing"** -- audio present, no `.txt` beside it yet. The vault encodes pending state by itself, so there's no queue to keep in sync. The on-demand worker (`backend/worker.py`) scans the vault for these, so a crash mid-transcription recovers for free. (Verified zero pre-existing audio-without-transcript files before relying on this.)
+- **`transcript is None` means "still transcribing"** -- audio present, no `.txt` beside it yet (or given up on as broken, see [transcription.md](transcription.md)). The vault encodes pending state by itself, so there's no queue to keep in sync. The on-demand worker (`backend/worker.py`) scans the vault for these, so a crash mid-transcription recovers for free. (Verified zero pre-existing audio-without-transcript files before relying on this.)
 - `<date>.md` memoir notes are neither `.txt` nor audio, so they never become entries.
 
 ### Refreshing

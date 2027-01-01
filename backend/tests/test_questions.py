@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 BACKEND = Path(__file__).resolve().parents[1]
+AUDIO = b"x" * 2048  # big enough not to be refused as empty
 
 
 @pytest.fixture()
@@ -20,6 +21,8 @@ def vault(tmp_path, monkeypatch):
     monkeypatch.setenv("RATE_LIMIT_TRANSCRIBE_PER_MIN", "0")
     sys.path.insert(0, str(BACKEND))
     main = importlib.reload(importlib.import_module("main"))
+    # Finishing a transcript saves this file; never the live one.
+    monkeypatch.setattr(main, "DURATION_CACHE_PATH", tmp_path / ".durations.json")
     day = tmp_path / "2026-10-09"
     day.mkdir()
     (day / "questions.json").write_text(json.dumps({
@@ -63,10 +66,10 @@ def test_an_upload_cannot_leave_the_journal(vault):
     _, root, client = vault
     before = sorted(root.parent.rglob("*"))
     for bad in ("../escape", "..", "2026-10-09/../../escape", "2026-02-30", "2026-1-5", "20261009"):
-        r = client.post("/api/transcribe", data={"local_date": bad}, files={"audio": ("a.webm", b"x")})
+        r = client.post("/api/transcribe", data={"local_date": bad}, files={"audio": ("a.webm", AUDIO)})
         assert r.status_code == 400, bad
     assert sorted(root.parent.rglob("*")) == before
-    r = client.post("/api/transcribe", data={"local_date": "2026-10-09"}, files={"audio": ("a.webm", b"x")})
+    r = client.post("/api/transcribe", data={"local_date": "2026-10-09"}, files={"audio": ("a.webm", AUDIO)})
     assert r.status_code == 200 and len(list((root / "2026-10-09").glob("*.webm"))) == 1
 
 
@@ -88,7 +91,7 @@ def test_another_website_cannot_change_the_journal(vault):
 
     def upload(origin, host="vesper.tail0.ts.net"):
         headers = {"Host": host, **({"Origin": origin} if origin else {})}
-        return client.post("/api/transcribe", files={"audio": ("a.webm", b"x", "audio/webm")},
+        return client.post("/api/transcribe", files={"audio": ("a.webm", AUDIO, "audio/webm")},
                            headers=headers).status_code
 
     for origin in ("https://evil.example", "null", "https://evil.tail1.ts.net", "http://localhost:3000"):

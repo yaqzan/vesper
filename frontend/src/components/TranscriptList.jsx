@@ -21,7 +21,8 @@ function TranscriptCard({ entry, onDelete, onEdit }) {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
 
-  const isPending = entry.transcript === null
+  const isFailed = Boolean(entry.failed) && entry.transcript === null
+  const isPending = entry.transcript === null && !isFailed
   const text = entry.transcript || ''
   const isLong = text.length > TRUNCATE_AT
   const editing = draft !== null
@@ -68,7 +69,7 @@ function TranscriptCard({ entry, onDelete, onEdit }) {
       <span className={styles.spine} aria-hidden="true" />
       <div className={styles.cardHead}>
         <span className={styles.cardTime}>{formatClockTime(entry.created_at)}</span>
-        {!isPending && (
+        {!isPending && !isFailed && (
           <span className={styles.cardMeta}>
             {formatMeta(entry.word_count, entry.duration_seconds)}
           </span>
@@ -121,6 +122,8 @@ function TranscriptCard({ entry, onDelete, onEdit }) {
           <p className={styles.body}>
             {isPending ? (
               <span className={styles.transcribing}>Transcribing…</span>
+            ) : isFailed ? (
+              'Couldn’t transcribe: no readable audio in this recording. Edit to type it in or delete it.'
             ) : (
               <>
                 {shown}

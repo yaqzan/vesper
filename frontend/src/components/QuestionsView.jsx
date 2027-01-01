@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 
 import { MicIcon, StopIcon, CheckIcon } from './icons.jsx'
-import { createRecorder, extForMime } from '../lib/recorder.js'
+import { createRecorder, extForMime, isEmptyRecording } from '../lib/recorder.js'
 import { answerQuestion, answerByVoice, clearAnswer, fetchQuestionContext } from '../lib/api.js'
 import { formatLongDate, formatEntryHeader, toDateString } from '../lib/format.js'
 
@@ -15,6 +15,9 @@ import styles from './QuestionsView.module.css'
 // is never written up with an unsure point); "Question is wrong" does the same
 // with the typed note as evidence. Neither settles on its own.
 // "Show context" loads the transcript around the quote and when it was recorded.
+
+// A spoken answer that couldn't be transcribed still needs answering.
+const isOpen = (q) => !q.answer || q.answer.failed
 
 function answerLabel(q, answer) {
   if (answer.pending) return 'Transcribing your answer…'
@@ -79,11 +82,11 @@ function QuoteContext({ date, qid }) {
 export default function QuestionsView({ days, loaded, onDayChange }) {
   const [view, setView] = useState('todo')
   const count = (pred) => days.reduce((n, d) => n + d.questions.filter(pred).length, 0)
-  const open = count((q) => !q.answer)
-  const answered = count((q) => Boolean(q.answer))
+  const open = count(isOpen)
+  const answered = count((q) => !isOpen(q))
   const again = count((q) => q.answer?.via === 'unsure' || q.answer?.via === 'wrong')
   const shown = days
-    .map((d) => ({ ...d, questions: d.questions.filter((q) => Boolean(q.answer) === (view === 'done')) }))
+    .map((d) => ({ ...d, questions: d.questions.filter((q) => isOpen(q) === (view === 'todo')) }))
     .filter((d) => d.questions.length)
 
   return (
@@ -167,6 +170,10 @@ function QuestionCard({ date, q, onDayChange }) {
       await rec.start((blob, mime) => {
         setRecording(false)
         recorderRef.current = null
+        if (isEmptyRecording(blob)) {
+          setError('Nothing was recorded')
+          return
+        }
         run(() => answerByVoice(date, q.id, blob, `${q.id}.${extForMime(mime)}`))
       })
     } catch (err) {
@@ -177,7 +184,7 @@ function QuestionCard({ date, q, onDayChange }) {
 
   const stopVoice = () => recorderRef.current?.stop()
 
-  const answer = q.answer
+  const answer = isOpen(q) ? null : q.answer
   return (
     <article className={`${styles.card} ${answer ? styles.answered : ''}`}>
       {q.round > 1 && <p className={styles.round}>Asked again (round {q.round})</p>}
@@ -256,6 +263,9 @@ function QuestionCard({ date, q, onDayChange }) {
             </button>
           </div>
         </>
+      )}
+      {q.answer?.failed && !error && (
+        <p className={styles.error}>Couldn’t transcribe your spoken answer. Please answer again.</p>
       )}
       {error && <p className={styles.error}>{error}</p>}
     </article>

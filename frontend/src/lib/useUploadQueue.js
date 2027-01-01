@@ -165,6 +165,17 @@ export default function useUploadQueue({ transcripts, onUploaded, onFailed }) {
     if (interrupted.length) await requeue(interrupted)
   }, [requeue])
 
+  // A recording that couldn't be transcribed is finished here too: the entry
+  // itself says so, and the ring must not pulse forever.
+  useEffect(() => {
+    const failed = new Set(
+      (transcripts || []).filter((t) => t.failed).map((t) => t.id)
+    )
+    jobsRef.current
+      .filter((j) => j.stage === 'transcribing' && failed.has(j.entryId))
+      .forEach((j) => removeJob(j.id))
+  }, [transcripts, removeJob])
+
   // transcribing -> done once the entry's text shows up in the list; the job
   // then lingers briefly and clears itself.
   useEffect(() => {

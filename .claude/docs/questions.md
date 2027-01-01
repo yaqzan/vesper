@@ -82,7 +82,8 @@ question, the transcript quote, **Show context** (transcript around the quote, h
 guess, a text field, **Not sure** / **Question is wrong** (both: look again; typed text goes along as the
 note), and a
 mic button (tap to start, tap to stop and send; uses `lib/recorder.js`). Answered cards show the
-answer with **Change** (clears it). While a spoken answer is transcribing the tab polls every 4s.
+answer with **Change** (clears it). While a spoken answer is transcribing the tab polls every 4s. One that can't be read as audio goes back
+under To answer with a note to answer again.
 
 ## Not built yet
 

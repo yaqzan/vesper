@@ -10,6 +10,9 @@ ops/tailscale/state/
 backend/transcripts.db.bak-*
 # Derived cache of audio durations — rebuilt on demand, never authoritative.
 backend/.duration-cache.json
+# Recordings the transcriber couldn't read; delete it to have them tried again.
+backend/.transcribe-failures.json
+backend/.transcribe-failures.json.tmp
 
 # Node / frontend
 frontend/node_modules/

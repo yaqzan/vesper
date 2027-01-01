@@ -17,6 +17,22 @@ const MIME_CANDIDATES = [
 
 const AUDIO_BITS_PER_SECOND = 64_000
 
+// Real recordings run at 11-16 KB/s and the shortest is ~14 KB; a container
+// header with no audio is ~500 bytes. The server refuses the same minimum
+// (MIN_UPLOAD_BYTES in backend/main.py).
+const MIN_RECORDING_BYTES = 1024
+const MIN_BYTES_PER_SECOND = 2000
+
+/** True when the recorder handed over nothing that could be audio. */
+export function isEmptyRecording(blob) {
+  return blob.size < MIN_RECORDING_BYTES
+}
+
+/** True when most of the audio is missing for how long the recording ran. */
+export function isMostlyMissing(blob, seconds) {
+  return seconds > 5 && blob.size < seconds * MIN_BYTES_PER_SECOND
+}
+
 /** Best-guess file extension for a recorded MIME type (for upload filenames). */
 export function extForMime(mimeType) {
   if (!mimeType) return 'webm'
