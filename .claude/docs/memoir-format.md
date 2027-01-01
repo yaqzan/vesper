@@ -95,5 +95,5 @@ for approval; nothing else reaches the vault without the owner.
 
 Code, so a model can't break them: catalog in (existing Reading List / Food / board-game titles),
 link guard out (a link to a missing note is unlinked and logged), verify (keys, closed
-vocabularies, title shape, required sections; a failing draft never touches the vault), install
+vocabularies, title shape, required sections; a failing draft never touches the vault), install (which also adds the day to the `mentions:` list of every page its `people:` / `media:` link: `links.write_mentions`, only adds)
 (backup of the replaced note, owner-edited frontmatter carried over, play notes).
